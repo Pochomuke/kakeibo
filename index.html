@@ -1155,6 +1155,7 @@ function showGate(kind){
   $('#sheet-root').innerHTML=`<div class="overlay" style="align-items:center"><div class="sheet" role="dialog" aria-modal="true" aria-label="はじめに" style="max-width:400px;border-radius:20px;margin:16px">
     <div class="brand" style="margin:0 0 6px"><span class="brand-mark">฿</span>バーツ家計簿</div>
     ${kind==='missing'?'<div class="warn" style="margin:0 0 12px">この招待コードの家計簿が見つかりません。コードを確認してください。</div>':'<p class="muted" style="margin:0 0 14px">ログインは不要です。新しく家計簿を作るか、招待コードで家族の家計簿に参加してください。</p>'}
+    <div class="warn hidden" id="g-err" style="margin:0 0 12px"></div>
     <div class="field"><label for="g-bookname">新しく作る</label><input class="inp" id="g-bookname" placeholder="家計簿の名前（例：わが家）" maxlength="20"></div>
     <button class="btn wide" id="g-create">＋ 新しい家計簿を作る</button>
     <div class="sec-label" style="margin-top:18px">招待コードで参加する</div>
@@ -1162,8 +1163,18 @@ function showGate(kind){
     <button class="btn ghost wide" style="margin-top:8px" id="g-join">参加する</button></div></div>`;
   $('#g-create').onclick=async()=>{const b=$('#g-create');b.disabled=true;b.textContent='作成中…';
     try{const code=await api('create',{name:$('#g-bookname').value.trim()});setBook(code);toast('家計簿を作りました。設定タブから家族を招待できます')}
-    catch(e){b.disabled=false;b.textContent='＋ 新しい家計簿を作る';toast('作成できませんでした。通信状況を確認してください')}};
+    catch(e){b.disabled=false;b.textContent='＋ 新しい家計簿を作る';showGateError(e)}};
   $('#g-join').onclick=()=>{const c=normCode($('#g-code').value);if(c.length<12){toast('招待コードを確認してください');return}setBook(c)};
+}
+function showGateError(e){
+  const m=String((e&&e.message)||e||'');
+  let why;
+  if(/Failed to fetch|Load failed|NetworkError|TypeError/i.test(m))why='サーバーに届きませんでした。config.js のURLが、ブラウザで開いて「動いています」と出たURLと同じか確認してください。';
+  else if(/Unexpected token|JSON|<!DOCTYPE|not valid JSON/i.test(m))why='サーバーから想定外の返事がありました。Apps Scriptの「アクセスできるユーザー」が「全員」になっているか、最新の Code.gs を「新バージョン」で公開しているか確認してください。';
+  else if(/HTTP/.test(m))why='サーバーがエラーを返しました（'+m+'）。';
+  else why='サーバー側でエラーが起きました。';
+  const box=document.getElementById('g-err');
+  if(box){box.innerHTML=`<b>作成できませんでした</b><br>${esc(why)}<br><span class="tiny" style="word-break:break-all">詳細：${esc(m.slice(0,200))}</span>`;box.classList.remove('hidden')}
 }
 function setBook(code){
   BOOK=code;try{localStorage.setItem(BOOK_KEY,code);localStorage.removeItem(LS);localStorage.removeItem(PENDING_KEY)}catch(e){}
